@@ -7,3 +7,6 @@ overrides:
   # @imgly/background-removal is left alone (no 3.x fix; that package bundles its
   # own zod at runtime anyway).
   'zod@>=4.0.0 <4.6.6': 4.6.7
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f: cross-spawn
+  # <7.1.1 allows command injection on Windows (cmd.exe). Dev-only (via eslint).
+  'cross-spawn@<7.1.1': 7.1.2
