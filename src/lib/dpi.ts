@@ -61,6 +61,26 @@ function patchPngDpi(bytes: Uint8Array): Uint8Array {
   if (!isPng) return bytes;
 
   const chunk = buildPhysChunk();
+
+  // PNG allows at most one pHYs. If the encoder already wrote one, overwrite it
+  // in place instead of inserting a duplicate (which makes the file invalid).
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let p = 8;
+  while (p + 8 <= bytes.length) {
+    const len = dv.getUint32(p);
+    const isPhys =
+      bytes[p + 4] === 0x70 && bytes[p + 5] === 0x48 && bytes[p + 6] === 0x59 && bytes[p + 7] === 0x73;
+    const isIdat =
+      bytes[p + 4] === 0x49 && bytes[p + 5] === 0x44 && bytes[p + 6] === 0x41 && bytes[p + 7] === 0x54;
+    if (isPhys && len === 9 && p + chunk.length <= bytes.length) {
+      const out = bytes.slice();
+      out.set(chunk, p);
+      return out;
+    }
+    if (isIdat) break; // pHYs must precede IDAT, so none exists
+    p += 12 + len;
+  }
+
   const out = new Uint8Array(bytes.length + chunk.length);
   out.set(bytes.subarray(0, insertAt), 0);
   out.set(chunk, insertAt);
