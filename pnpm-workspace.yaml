@@ -2,6 +2,9 @@ ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
 
+minimumReleaseAgeExclude:
+  - minimatch@11.0.11
+
 overrides:
   # GHSA-mrhx-c7xc-m3w5: zod <4.6.6 is vulnerable. The 3.x copy pulled in by
   # @imgly/background-removal is left alone (no 3.x fix; that package bundles its
@@ -14,4 +17,5 @@ overrides:
   # Dev-only (via typescript-eslint). Scoped to the 10.x range actually present: 3.x
   # consumers (eslint-plugin-react/import/jsx-a11y) are unaffected and must stay on
   # 3.x, since minimatch 11 has no callable/default export and would crash them.
-  'minimatch@^10': ^11.0.10
+  # GHSA-2mvf-44v5-7m6v: floor raised to 11.0.11 (11.0.10 affected).
+  'minimatch@^10': ^11.0.11
