@@ -1,4 +1,5 @@
 ignoredBuiltDependencies:
+  - protobufjs
   - sharp
   - unrs-resolver
 
@@ -15,3 +16,6 @@ overrides:
   # consumers (eslint-plugin-react/import/jsx-a11y) are unaffected and must stay on
   # 3.x, since minimatch 11 has no callable/default export and would crash them.
   'minimatch@^10': ^11.0.10
+  # GHSA-f38q-mgvj-vph7 (<=7.6.2), GHSA-j3f2-48v5-ccww (>=7.5.0 <=7.6.4): protobufjs,
+  # pulled in at runtime by @imgly/background-removal (onnxruntime-web).
+  'protobufjs@>=7.0.0 <7.6.5': ^7.6.5
