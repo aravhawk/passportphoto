@@ -57,5 +57,7 @@ export function downloadBlob(blob: Blob, filename: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Revoking synchronously can abort the download before the browser has read
+  // the blob (seen in Safari/Firefox); defer it.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
