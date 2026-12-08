@@ -61,6 +61,23 @@ function patchPngDpi(bytes: Uint8Array): Uint8Array {
   if (!isPng) return bytes;
 
   const chunk = buildPhysChunk();
+
+  // PNG allows at most one pHYs. If the encoder already wrote one (before IDAT),
+  // overwrite it in place rather than inserting a duplicate.
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let p = 8;
+  while (p + 8 <= bytes.length) {
+    const len = dv.getUint32(p);
+    const type = String.fromCharCode(bytes[p + 4], bytes[p + 5], bytes[p + 6], bytes[p + 7]);
+    if (type === "IDAT" || type === "IEND") break;
+    if (type === "pHYs" && len === 9 && p + chunk.length <= bytes.length) {
+      const out = bytes.slice();
+      out.set(chunk, p);
+      return out;
+    }
+    p += 12 + len;
+  }
+
   const out = new Uint8Array(bytes.length + chunk.length);
   out.set(bytes.subarray(0, insertAt), 0);
   out.set(chunk, insertAt);
