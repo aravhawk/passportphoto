@@ -10,8 +10,12 @@ overrides:
   # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f: cross-spawn
   # <7.1.1 allows command injection on Windows (cmd.exe). Dev-only (via eslint).
   'cross-spawn@<7.1.1': 7.1.2
-  # GHSA-c859-jr93-m5j4: minimatch >=7.4.0 <=11.0.7 (minimatch.escape() output mismatch).
+  # GHSA-c859-jr93-m5j4: minimatch >=7.4.0 <=11.0.7 (minimatch.escape() output mismatch);
+  # pinned to the 11.0.11 fix target.
   # Dev-only (via typescript-eslint). Scoped to the 10.x range actually present: 3.x
   # consumers (eslint-plugin-react/import/jsx-a11y) are unaffected and must stay on
   # 3.x, since minimatch 11 has no callable/default export and would crash them.
-  'minimatch@^10': ^11.0.10
+  'minimatch@^10': ^11.0.11
+  # protobufjs <7.6.6: known fix target 7.6.6 (runtime dep via
+  # @imgly/background-removal -> onnxruntime-web).
+  'protobufjs@>=7.0.0 <7.6.6': 7.6.6
