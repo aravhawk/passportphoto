@@ -66,3 +66,12 @@ test("JPEG JFIF density is set to 300 dpi", () => {
   assert.equal((out[2 + 12] << 8) | out[2 + 13], 300);
   assert.equal((out[2 + 14] << 8) | out[2 + 15], 300);
 });
+
+test("explicit dpi is honored (1200 px export -> 600 dpi so it prints at 2 in)", () => {
+  const png = new Uint8Array([...SIG, ...IHDR, ...IDAT, ...IEND]);
+  assert.equal(physDpm(stampDpi(png, "image/png", 600)), 23622);
+  const app0 = [0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 1, 1, 0, 0, 1, 0, 1, 0, 0];
+  const jpg = new Uint8Array([0xff, 0xd8, ...app0, 0xff, 0xda, 0, 2, 0xff, 0xd9]);
+  const out = stampDpi(jpg, "image/jpeg", 600);
+  assert.equal((out[2 + 12] << 8) | out[2 + 13], 600);
+});

@@ -2,6 +2,12 @@
 // Photo is 2 x 2 in, square. Standard digital output is 600x600 px @ 300 DPI.
 
 export const DPI = 300;
+export const PHOTO_INCHES = 2;
+
+// DPI to stamp so a `size` px square prints at exactly 2x2 in.
+export function dpiForSize(size: number): number {
+  return Math.round(size / PHOTO_INCHES);
+}
 
 export const OUTPUT_SIZES = [600, 1200] as const;
 export type OutputSize = (typeof OUTPUT_SIZES)[number];

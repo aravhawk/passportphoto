@@ -4,7 +4,6 @@
 
 import { DPI } from "./passport";
 
-const PIXELS_PER_METER = Math.round(DPI / 0.0254); // 300 dpi -> 11811 ppm
 
 let crcTable: Uint32Array | null = null;
 function getCrcTable(): Uint32Array {
@@ -31,12 +30,13 @@ function crc32(bytes: Uint8Array): number {
 }
 
 // Builds a complete PNG pHYs chunk (length + type + data + CRC).
-function buildPhysChunk(): Uint8Array {
+function buildPhysChunk(dpi: number): Uint8Array {
+  const ppm = Math.round(dpi / 0.0254); // 300 dpi -> 11811 ppm
   const type = new Uint8Array([0x70, 0x48, 0x59, 0x73]); // "pHYs"
   const data = new Uint8Array(9);
   const dv = new DataView(data.buffer);
-  dv.setUint32(0, PIXELS_PER_METER);
-  dv.setUint32(4, PIXELS_PER_METER);
+  dv.setUint32(0, ppm);
+  dv.setUint32(4, ppm);
   data[8] = 1; // unit specifier: 1 = meters
 
   const typeAndData = new Uint8Array(type.length + data.length);
@@ -52,7 +52,7 @@ function buildPhysChunk(): Uint8Array {
 }
 
 // Inserts pHYs immediately after IHDR (where it must legally appear, before IDAT).
-function patchPngDpi(bytes: Uint8Array): Uint8Array {
+function patchPngDpi(bytes: Uint8Array, dpi: number): Uint8Array {
   // 8-byte signature, then IHDR: length(4)+type(4)+data(13)+crc(4) = 25 bytes.
   const insertAt = 8 + 25;
   const isPng =
@@ -60,7 +60,7 @@ function patchPngDpi(bytes: Uint8Array): Uint8Array {
     bytes[12] === 0x49 && bytes[13] === 0x48 && bytes[14] === 0x44 && bytes[15] === 0x52; // "IHDR"
   if (!isPng) return bytes;
 
-  const chunk = buildPhysChunk();
+  const chunk = buildPhysChunk(dpi);
 
   // PNG allows at most one pHYs. If the encoder already wrote one (before IDAT),
   // overwrite it in place rather than inserting a duplicate.
@@ -86,7 +86,7 @@ function patchPngDpi(bytes: Uint8Array): Uint8Array {
 }
 
 // Rewrites density fields in the JFIF APP0 segment that canvas JPEGs include.
-function patchJpegDpi(bytes: Uint8Array): Uint8Array {
+function patchJpegDpi(bytes: Uint8Array, dpi: number): Uint8Array {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes; // not a JPEG
   let i = 2;
   while (i + 1 < bytes.length) {
@@ -103,10 +103,10 @@ function patchJpegDpi(bytes: Uint8Array): Uint8Array {
       if (isJfif) {
         const out = bytes.slice();
         out[i + 11] = 1; // density units: 1 = dots per inch
-        out[i + 12] = (DPI >> 8) & 0xff;
-        out[i + 13] = DPI & 0xff;
-        out[i + 14] = (DPI >> 8) & 0xff;
-        out[i + 15] = DPI & 0xff;
+        out[i + 12] = (dpi >> 8) & 0xff;
+        out[i + 13] = dpi & 0xff;
+        out[i + 14] = (dpi >> 8) & 0xff;
+        out[i + 15] = dpi & 0xff;
         return out;
       }
     }
@@ -117,8 +117,10 @@ function patchJpegDpi(bytes: Uint8Array): Uint8Array {
   return bytes;
 }
 
-export function stampDpi(bytes: Uint8Array, mime: string): Uint8Array {
-  if (mime === "image/png") return patchPngDpi(bytes);
-  if (mime === "image/jpeg") return patchJpegDpi(bytes);
+// `dpi` defaults to 300 (600 px = 2 in). Larger exports must pass their own DPI
+// (pixels / PHOTO_INCHES) or they would print larger than 2x2 in.
+export function stampDpi(bytes: Uint8Array, mime: string, dpi: number = DPI): Uint8Array {
+  if (mime === "image/png") return patchPngDpi(bytes, dpi);
+  if (mime === "image/jpeg") return patchJpegDpi(bytes, dpi);
   return bytes;
 }
