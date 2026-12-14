@@ -1,6 +1,7 @@
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  protobufjs: false
 
 overrides:
   # GHSA-mrhx-c7xc-m3w5: zod <4.6.6 is vulnerable. The 3.x copy pulled in by
