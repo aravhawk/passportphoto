@@ -1,6 +1,7 @@
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  protobufjs: false
 
 minimumReleaseAgeExclude:
   - minimatch@11.0.11
