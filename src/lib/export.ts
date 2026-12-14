@@ -1,8 +1,9 @@
 // Renders the final passport photo at the chosen resolution and encodes it as a
-// downloadable JPG/PNG with 300 DPI metadata embedded.
+// downloadable JPG/PNG with DPI metadata embedded so it prints at 2x2 in.
 
 import { drawPhoto, type EditState, type Drawable } from "./transform";
 import { stampDpi } from "./dpi";
+import { dpiForSize } from "./passport";
 
 export type ExportFormat = "jpeg" | "png";
 
@@ -44,7 +45,11 @@ export async function exportPhoto(
   const mime = format === "png" ? "image/png" : "image/jpeg";
   const canvas = renderToCanvas(img, state, size);
   const raw = await canvasToBlob(canvas, mime, format === "jpeg" ? quality : undefined);
-  const stamped = stampDpi(new Uint8Array(await raw.arrayBuffer()), mime);
+  const stamped = stampDpi(
+    new Uint8Array(await raw.arrayBuffer()),
+    mime,
+    dpiForSize(size),
+  );
   // Copy into a fresh ArrayBuffer-backed view so the Blob part is well-typed.
   return new Blob([new Uint8Array(stamped)], { type: mime });
 }
