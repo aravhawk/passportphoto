@@ -1,7 +1,10 @@
-ignoredBuiltDependencies:
-  - protobufjs
-  - sharp
-  - unrs-resolver
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  protobufjs: false
+
+minimumReleaseAgeExclude:
+  - minimatch@11.0.11
 
 overrides:
   # GHSA-mrhx-c7xc-m3w5: zod <4.6.6 is vulnerable. The 3.x copy pulled in by
@@ -15,7 +18,5 @@ overrides:
   # Dev-only (via typescript-eslint). Scoped to the 10.x range actually present: 3.x
   # consumers (eslint-plugin-react/import/jsx-a11y) are unaffected and must stay on
   # 3.x, since minimatch 11 has no callable/default export and would crash them.
-  'minimatch@^10': ^11.0.10
-  # GHSA-f38q-mgvj-vph7 (<=7.6.2), GHSA-j3f2-48v5-ccww (>=7.5.0 <=7.6.4): protobufjs,
-  # pulled in at runtime by @imgly/background-removal (onnxruntime-web).
-  'protobufjs@>=7.0.0 <7.6.5': ^7.6.5
+  # GHSA-2mvf-44v5-7m6v: floor raised to 11.0.11 (11.0.10 affected).
+  'minimatch@^10': ^11.0.11
