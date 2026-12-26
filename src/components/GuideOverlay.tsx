@@ -34,29 +34,32 @@ export default function GuideOverlay({ show }: { show: boolean }) {
         strokeWidth={0.45}
         strokeDasharray="2 1.5"
       />
-      {/* Head placement oval */}
-      <ellipse
-        cx={50}
-        cy={headCy}
-        rx={headRx}
-        ry={headRy}
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth={0.6}
-        strokeDasharray="2 1.5"
-        opacity={0.9}
-      />
-      {/* Center line */}
-      <line
-        x1={50}
-        y1={0}
-        x2={50}
-        y2={100}
-        stroke="#ffffff"
-        strokeWidth={0.3}
-        strokeDasharray="1 2"
-        opacity={0.6}
-      />
+      {/* A dark outline keeps the white guides visible on a white background. */}
+      {[
+        { stroke: "#0a1c38", oval: 1, center: 0.9 },
+        { stroke: "#ffffff", oval: 0.5, center: 0.3 },
+      ].map(({ stroke, oval, center }) => (
+        <g key={stroke} fill="none" stroke={stroke}>
+          <ellipse
+            cx={50}
+            cy={headCy}
+            rx={headRx}
+            ry={headRy}
+            strokeWidth={oval}
+            strokeDasharray="2 1.5"
+            opacity={0.9}
+          />
+          <line
+            x1={50}
+            y1={0}
+            x2={50}
+            y2={100}
+            strokeWidth={center}
+            strokeDasharray="1 2"
+            opacity={0.8}
+          />
+        </g>
+      ))}
       <text
         x={1.5}
         y={GUIDES.eyeLine * 100 - 1}
