@@ -12,7 +12,7 @@ Local-use web app to make compliant US passport photos (2×2 in). Fully client-s
 Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind v4 · pnpm. Dep: `@imgly/background-removal` (lazy-imported, fetches model on first use).
 
 ## Architecture
-Single page (`src/app/page.tsx`) holds a `source → edit` state machine.
+Single page: `src/app/page.tsx` renders `src/components/Studio.tsx`, which holds a `source → edit` state machine.
 
 - `src/lib/passport.ts` — spec constants + guide geometry (fractions of frame height). Eyes 31.25–43.75% from top; head oval crown 12.5% / chin 75%.
 - `src/lib/transform.ts` — `drawPhoto(ctx,img,state,size)`: single source of truth for rendering, shared by preview AND export so they're pixel-identical. State is resolution-independent (offsets are fractions of frame; `scale` is relative to a "cover" fit).
@@ -25,7 +25,7 @@ Single page (`src/app/page.tsx`) holds a `source → edit` state machine.
 ## Conventions
 - `@/*` → `src/*`. Browser-work components need `"use client"`.
 - Any new rendering MUST go through `drawPhoto` to keep preview and export identical.
-- `next.config.ts` pins `turbopack.root` (a stray lockfile sits in the parent iCloud folder).
+- `next.config.ts` pins `turbopack.root` so a lockfile in a parent folder is not picked up as the root.
 
 ## Verify
-`pnpm build` typechecks the whole pipeline. DPI logic checked by stamping a file and reading `sips -g dpiWidth`. Live canvas/camera/bg-removal need a real browser (manual).
+`pnpm test`, `pnpm lint`, `pnpm build`, `pnpm typecheck`, then `pnpm test:browser` (Chromium against the production build; camera streams and model-download failures are simulated). A real camera and real background removal need a manual browser check.
