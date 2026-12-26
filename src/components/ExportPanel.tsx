@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { drawPhoto, type EditState } from "@/lib/transform";
-import { OUTPUT_SIZES, DEFAULT_OUTPUT_SIZE, type OutputSize } from "@/lib/passport";
+import { dpiForSize, OUTPUT_SIZES, DEFAULT_OUTPUT_SIZE, type OutputSize } from "@/lib/passport";
 import { exportPhoto, downloadBlob, type ExportFormat } from "@/lib/export";
 
 interface Props {
@@ -35,6 +35,7 @@ function Pill({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-md py-1.5 font-mono text-xs font-bold uppercase tracking-wider transition ${
         active ? "bg-paper text-navy shadow-sm" : "text-haze hover:text-cloud"
@@ -50,6 +51,7 @@ export default function ExportPanel({ image, state }: Props) {
   const [size, setSize] = useState<OutputSize>(DEFAULT_OUTPUT_SIZE);
   const [quality, setQuality] = useState(0.92);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const previewRef = useRef<HTMLCanvasElement>(null);
 
   // Clean preview (no guides) of exactly what will be exported.
@@ -67,10 +69,13 @@ export default function ExportPanel({ image, state }: Props) {
 
   const handleDownload = async () => {
     setBusy(true);
+    setFailed(false);
     try {
       const blob = await exportPhoto(image, state, size, format, quality);
       const ext = format === "jpeg" ? "jpg" : "png";
       downloadBlob(blob, `passport-photo-${size}x${size}.${ext}`);
+    } catch {
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -96,7 +101,7 @@ export default function ExportPanel({ image, state }: Props) {
         ))}
       </Segment>
 
-      <Segment label="Resolution · 300 DPI">
+      <Segment label={`Resolution · ${dpiForSize(size)} DPI`}>
         {OUTPUT_SIZES.map((s) => (
           <Pill key={s} active={size === s} onClick={() => setSize(s)}>
             {s}×{s}
@@ -130,6 +135,11 @@ export default function ExportPanel({ image, state }: Props) {
       >
         {busy ? "Preparing…" : `Download ${format === "jpeg" ? "JPG" : "PNG"}`}
       </button>
+      {failed && (
+        <p role="alert" className="font-mono text-[11px] text-stamp">
+          Could not export the photo. Try again or choose a different format.
+        </p>
+      )}
     </div>
   );
 }

@@ -42,7 +42,7 @@ export function homeStructuredData() {
           "Camera capture or photo upload",
           "Head and eye guides sized for a 2x2 inch US passport photo",
           "Automatic white background, processed in the browser",
-          "300 DPI JPG or PNG export at 600 or 1200 pixels",
+          "JPG or PNG export at 600 pixels (300 DPI) or 1200 pixels (600 DPI)",
           "No uploads: every photo stays on the device",
         ],
       },

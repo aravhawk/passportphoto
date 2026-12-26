@@ -11,43 +11,49 @@ type Facing = "user" | "environment";
 // captured still is un-mirrored (the stream's pixel data is never flipped).
 export default function CameraView({ onCapture }: { onCapture: (blob: Blob) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const [captureFailed, setCaptureFailed] = useState(false);
   const [facing, setFacing] = useState<Facing>("user");
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
     let cancelled = false;
+    let stream: MediaStream | undefined;
 
-    async function start() {
+    const release = () => {
+      stream?.getTracks().forEach((track) => track.stop());
+      if (video.srcObject === stream) video.srcObject = null;
+      stream = undefined;
+    };
+
+    const start = async () => {
       setReady(false);
       setError(null);
+      setCaptureFailed(false);
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } },
           audio: false,
         });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-          setReady(true);
-        }
+        if (cancelled) return release();
+        video.srcObject = stream;
+        await video.play();
+        if (!cancelled) setReady(true);
       } catch {
+        release();
+        if (cancelled) return;
         setError(
           "Camera unavailable. Grant permission, or switch to the Upload tab to pick a photo.",
         );
       }
-    }
+    };
 
     start();
     return () => {
       cancelled = true;
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      release();
     };
   }, [facing]);
 
@@ -55,7 +61,8 @@ export default function CameraView({ onCapture }: { onCapture: (blob: Blob) => v
 
   const capture = () => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video?.srcObject) return;
+    const stream = video.srcObject;
     // Crop the centered square so the capture matches the square preview.
     const side = Math.min(video.videoWidth, video.videoHeight);
     const sx = (video.videoWidth - side) / 2;
@@ -64,9 +71,24 @@ export default function CameraView({ onCapture }: { onCapture: (blob: Blob) => v
     canvas.width = side;
     canvas.height = side;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, sx, sy, side, side, 0, 0, side, side);
-    canvas.toBlob((blob) => blob && onCapture(blob), "image/png");
+    if (!ctx || !side) {
+      setCaptureFailed(true);
+      return;
+    }
+    setReady(false);
+    setCaptureFailed(false);
+    try {
+      ctx.drawImage(video, sx, sy, side, side, 0, 0, side, side);
+      canvas.toBlob((blob) => {
+        if (videoRef.current !== video || video.srcObject !== stream) return;
+        setReady(true);
+        if (blob) onCapture(blob);
+        else setCaptureFailed(true);
+      }, "image/png");
+    } catch {
+      setReady(true);
+      setCaptureFailed(true);
+    }
   };
 
   const headCy = ((GUIDES.headCrown + GUIDES.headChin) / 2) * 100;
@@ -75,7 +97,7 @@ export default function CameraView({ onCapture }: { onCapture: (blob: Blob) => v
 
   if (error) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-6 text-center text-sm text-haze">
+      <div role="alert" className="flex aspect-square w-full items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-6 text-center text-sm text-haze">
         {error}
       </div>
     );
@@ -136,6 +158,9 @@ export default function CameraView({ onCapture }: { onCapture: (blob: Blob) => v
       >
         Capture photo
       </button>
+      {captureFailed && (
+        <p role="alert" className="text-sm text-stamp">Could not capture the photo. Try again.</p>
+      )}
     </div>
   );
 }
