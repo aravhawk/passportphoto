@@ -75,3 +75,24 @@ test("explicit dpi is honored (1200 px export -> 600 dpi so it prints at 2 in)",
   const out = stampDpi(jpg, "image/jpeg", 600);
   assert.equal((out[2 + 12] << 8) | out[2 + 13], 600);
 });
+
+test("a short JFIF segment cannot overwrite the following marker", () => {
+  const jpg = new Uint8Array([
+    0xff, 0xd8, 0xff, 0xe0, 0, 7, ...Buffer.from("JFIF\0"),
+    0xff, 0xfe, 0, 6, 1, 2, 3, 4, 0xff, 0xd9,
+  ]);
+  assert.equal(stampDpi(jpg, "image/jpeg"), jpg);
+});
+
+for (const app0 of [[], [0xff, 0xe0, 0, 9, ...Buffer.from("JFIF-X\0")]]) {
+  test(`JPEG ${app0.length ? "with unrelated APP0" : "without APP0"} gets a new JFIF header`, () => {
+    const frame = [0xff, 0xc0, 0, 17, 8, 4, 176, 4, 176, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1];
+    const scan = [0xff, 0xda, 0, 12, 3, 1, 0, 2, 17, 3, 17, 0, 63, 0, 0xff, 0xd9];
+    const jpg = new Uint8Array([0xff, 0xd8, ...app0, ...frame, ...scan]);
+    const out = stampDpi(jpg, "image/jpeg", 600);
+    assert.deepEqual([...out.subarray(0, 20)], [
+      0xff, 0xd8, 0xff, 0xe0, 0, 16, ...Buffer.from("JFIF\0"), 1, 2, 1, 2, 88, 2, 88, 0, 0,
+    ]);
+    assert.deepEqual(out.subarray(20), jpg.subarray(2));
+  });
+}

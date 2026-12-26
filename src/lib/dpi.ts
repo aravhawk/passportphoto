@@ -85,33 +85,45 @@ function patchPngDpi(bytes: Uint8Array, dpi: number): Uint8Array {
   return out;
 }
 
-// Rewrites density fields in the JFIF APP0 segment that canvas JPEGs include.
+// Update JFIF if present, or insert it after SOI for a compatible JPEG.
 function patchJpegDpi(bytes: Uint8Array, dpi: number): Uint8Array {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes; // not a JPEG
+  const density = [1, dpi >> 8, dpi & 0xff, dpi >> 8, dpi & 0xff]; // inches, X, Y
+  let canInsert = false;
   let i = 2;
-  while (i + 1 < bytes.length) {
-    if (bytes[i] !== 0xff) {
-      i++;
-      continue;
-    }
+  while (i + 3 < bytes.length && bytes[i] === 0xff) {
+    while (bytes[i + 1] === 0xff) i++; // marker fill bytes
     const marker = bytes[i + 1];
-    if (marker === 0xd9 || marker === 0xda) break; // EOI / start of scan
-    if (marker === 0xe0 && i + 17 < bytes.length) {
+    if (marker === 0xd9) break; // EOI
+    if (marker === 0xee) break; // APP14 can explicitly select RGB even with component IDs 1, 2, 3
+    const len = (bytes[i + 2] << 8) | bytes[i + 3];
+    if (len < 2 || i + 2 + len > bytes.length) break;
+    if (marker === 0xe0 && len >= 7) {
       const isJfif =
         bytes[i + 4] === 0x4a && bytes[i + 5] === 0x46 &&
-        bytes[i + 6] === 0x49 && bytes[i + 7] === 0x46; // "JFIF"
+        bytes[i + 6] === 0x49 && bytes[i + 7] === 0x46 && bytes[i + 8] === 0;
       if (isJfif) {
-        const out = bytes.slice();
-        out[i + 11] = 1; // density units: 1 = dots per inch
-        out[i + 12] = (dpi >> 8) & 0xff;
-        out[i + 13] = dpi & 0xff;
-        out[i + 14] = (dpi >> 8) & 0xff;
-        out[i + 15] = dpi & 0xff;
+        if (len < 16) return bytes; // never write into the next segment
+        const out = new Uint8Array(bytes);
+        out.set(density, i + 11);
         return out;
       }
     }
-    const len = (bytes[i + 2] << 8) | bytes[i + 3];
-    if (len < 2) break;
+    if (marker === 0xc0 || marker === 0xc2) { // baseline or progressive frame
+      // JFIF implies grayscale or YCbCr. Don't reinterpret RGB or CMYK.
+      canInsert = (len === 11 && bytes[i + 9] === 1 && bytes[i + 10] === 1) ||
+        (len === 17 && bytes[i + 9] === 3 && bytes[i + 10] === 1 &&
+          bytes[i + 13] === 2 && bytes[i + 16] === 3);
+    }
+    if (marker === 0xda) { // start of scan
+      if (!canInsert) break;
+      const app0 = [0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 2, ...density, 0, 0];
+      const out = new Uint8Array(bytes.length + app0.length);
+      out.set(bytes.subarray(0, 2));
+      out.set(app0, 2);
+      out.set(bytes.subarray(2), 2 + app0.length);
+      return out;
+    }
     i += 2 + len;
   }
   return bytes;
