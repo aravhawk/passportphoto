@@ -7,7 +7,7 @@ import GuideOverlay from "./GuideOverlay";
 interface Props {
   image: HTMLImageElement;
   state: EditState;
-  onChange: (next: EditState) => void;
+  onChange: React.Dispatch<React.SetStateAction<EditState>>;
   showGuides: boolean;
 }
 
@@ -31,15 +31,7 @@ function zoomAbout(state: EditState, factor: number, anchorX: number, anchorY: n
 export default function PhotoEditor({ image, state, onChange, showGuides }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Active pointers by id, plus the previous pinch distance/midpoint.
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pinch = useRef<{ dist: number; midX: number; midY: number } | null>(null);
-  // Mirror the latest state into a ref so the native wheel listener and pointer
-  // handlers always read fresh values without being re-bound every render.
-  const stateRef = useRef(state);
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
 
   // Render whenever the image or edit state changes, and on container resize.
   useEffect(() => {
@@ -53,7 +45,7 @@ export default function PhotoEditor({ image, state, onChange, showGuides }: Prop
       const dpr = window.devicePixelRatio || 1;
       const cssSize = container.clientWidth;
       const px = Math.max(1, Math.round(cssSize * dpr));
-      if (canvas.width !== px) {
+      if (canvas.width !== px || canvas.height !== px) {
         canvas.width = px;
         canvas.height = px;
       }
@@ -76,15 +68,16 @@ export default function PhotoEditor({ image, state, onChange, showGuides }: Prop
       const size = rect.width || 1;
       const ax = (e.clientX - (rect.left + size / 2)) / size;
       const ay = (e.clientY - (rect.top + size / 2)) / size;
-      onChange(zoomAbout(stateRef.current, Math.exp(-e.deltaY * 0.0015), ax, ay));
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      onChange((prev) => zoomAbout(prev, factor, ax, ay));
     };
     container.addEventListener("wheel", onWheel, { passive: false });
     return () => container.removeEventListener("wheel", onWheel);
   }, [onChange]);
 
   const onPointerDown = (e: React.PointerEvent) => {
+    if (pointers.current.size >= 2) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    pinch.current = null; // re-init on next move once two are present
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
@@ -96,48 +89,51 @@ export default function PhotoEditor({ image, state, onChange, showGuides }: Prop
     if (!container) return;
     const rect = container.getBoundingClientRect();
     const size = rect.width || 1;
-    const cx = rect.left + size / 2;
-    const cy = rect.top + size / 2;
     const cur = { x: e.clientX, y: e.clientY };
     pts.set(e.pointerId, cur);
 
-    if (pts.size >= 2) {
-      // Two-finger pinch: zoom by the change in finger distance (anchored at the
-      // midpoint) and pan by the midpoint's movement.
-      const [a, b] = [...pts.values()];
-      const dist = Math.hypot(a.x - b.x, a.y - b.y);
-      const midX = (a.x + b.x) / 2;
-      const midY = (a.y + b.y) / 2;
-      if (!pinch.current) {
-        pinch.current = { dist, midX, midY };
-        return;
-      }
-      const factor = dist / pinch.current.dist;
-      const zoomed = zoomAbout(
-        stateRef.current,
-        factor,
-        (midX - cx) / size,
-        (midY - cy) / size,
-      );
-      onChange({
-        ...zoomed,
-        offsetX: zoomed.offsetX + (midX - pinch.current.midX) / size,
-        offsetY: zoomed.offsetY + (midY - pinch.current.midY) / size,
+    // Zoom around the previous midpoint, then translate to the new one.
+    // The pointer map already has both starting positions on the first move.
+    if (pts.size === 2) {
+      const [a, b] = pts.values();
+      const anchor = a === cur ? b : a;
+      const before = Math.hypot(prev.x - anchor.x, prev.y - anchor.y);
+      const after = Math.hypot(cur.x - anchor.x, cur.y - anchor.y);
+      const factor = before && after ? after / before : 1;
+      const ax = ((anchor.x + prev.x) / 2 - rect.left) / size - 0.5;
+      const ay = ((anchor.y + prev.y) / 2 - rect.top) / size - 0.5;
+      onChange((s) => {
+        const zoomed = zoomAbout(s, factor, ax, ay);
+        return {
+          ...zoomed,
+          offsetX: zoomed.offsetX + (cur.x - prev.x) / (2 * size),
+          offsetY: zoomed.offsetY + (cur.y - prev.y) / (2 * size),
+        };
       });
-      pinch.current = { dist, midX, midY };
     } else {
-      // Single-finger / mouse pan.
-      onChange({
-        ...stateRef.current,
-        offsetX: stateRef.current.offsetX + (cur.x - prev.x) / size,
-        offsetY: stateRef.current.offsetY + (cur.y - prev.y) / size,
-      });
+      pan((cur.x - prev.x) / size, (cur.y - prev.y) / size);
     }
+  };
+
+  const pan = (dx: number, dy: number) => {
+    onChange((s) => ({ ...s, offsetX: s.offsetX + dx, offsetY: s.offsetY + dy }));
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = e.shiftKey ? 0.05 : 0.01;
+    switch (e.key) {
+      case "ArrowLeft": pan(-step, 0); break;
+      case "ArrowRight": pan(step, 0); break;
+      case "ArrowUp": pan(0, -step); break;
+      case "ArrowDown": pan(0, step); break;
+      default: return;
+    }
+    e.preventDefault();
   };
 
   const endPointer = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
-    if (pointers.current.size < 2) pinch.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
@@ -146,11 +142,16 @@ export default function PhotoEditor({ image, state, onChange, showGuides }: Prop
   return (
     <div
       ref={containerRef}
+      role="group"
+      aria-label="Photo crop. Use arrow keys to reposition the photo."
+      tabIndex={0}
+      onKeyDown={onKeyDown}
       className="relative aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)] ring-1 ring-white/15 active:cursor-grabbing"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
+      onLostPointerCapture={endPointer}
     >
       <canvas ref={canvasRef} className="h-full w-full" />
       <GuideOverlay show={showGuides} />

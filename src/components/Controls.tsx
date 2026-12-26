@@ -66,6 +66,7 @@ function ToggleButton({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-lg border py-2 font-mono text-xs font-bold uppercase tracking-wider transition ${
         active
@@ -141,6 +142,7 @@ export default function Controls({
 
       <button
         type="button"
+        aria-pressed={bgEnabled}
         onClick={onToggleBackground}
         disabled={bgStatus === "processing"}
         className={`w-full rounded-lg border py-2.5 font-mono text-xs font-bold uppercase tracking-wider transition disabled:cursor-not-allowed ${
@@ -156,7 +158,7 @@ export default function Controls({
             : "Whiten background"}
       </button>
       {bgStatus === "error" && (
-        <p className="font-mono text-[11px] text-stamp">
+        <p role="alert" className="font-mono text-[11px] text-stamp">
           Background removal failed. The original photo is unchanged.
         </p>
       )}

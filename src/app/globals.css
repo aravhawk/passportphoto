@@ -68,7 +68,10 @@ input[type="range"] {
   height: 4px;
   border-radius: 9999px;
   background: #c9b893;
-  outline: none;
+}
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 6px;
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;

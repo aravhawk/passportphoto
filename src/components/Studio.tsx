@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import SourcePicker from "@/components/SourcePicker";
 import PhotoEditor from "@/components/PhotoEditor";
 import Controls, { type BgStatus } from "@/components/Controls";
@@ -37,10 +37,19 @@ export default function Studio() {
 
   const workingImage = bgEnabled && bgRemovedImage ? bgRemovedImage : originalImage;
 
-  const handleSelect = async (blob: Blob) => {
+  // A change of source invalidates every pending decode and background job.
+  const sourceId = useRef(0);
+  const invalidateSource = () => {
+    sourceId.current++;
     setLoadError(null);
+  };
+
+  const handleSelect = async (blob: Blob) => {
+    invalidateSource();
+    const id = sourceId.current;
     try {
       const { image, blob: prepared } = await prepareSource(blob);
+      if (id !== sourceId.current) return;
       setOriginalImage(image);
       setOriginalBlob(prepared);
       setBgRemovedImage(null);
@@ -49,6 +58,7 @@ export default function Studio() {
       setEditState(initialEditState);
       setStage("edit");
     } catch (err) {
+      if (id !== sourceId.current) return;
       setLoadError(err instanceof Error ? err.message : "Could not load that image.");
     }
   };
@@ -63,20 +73,26 @@ export default function Studio() {
       return;
     }
     if (!originalBlob) return;
+    const id = sourceId.current;
     setBgStatus("processing");
     setBgProgress(0);
     try {
-      const whiteBlob = await removeBackgroundToWhite(originalBlob, setBgProgress);
+      const whiteBlob = await removeBackgroundToWhite(originalBlob, (progress) => {
+        if (id === sourceId.current) setBgProgress(progress);
+      });
+      if (id !== sourceId.current) return;
       const image = await blobToImage(whiteBlob);
+      if (id !== sourceId.current) return;
       setBgRemovedImage(image);
       setBgEnabled(true);
       setBgStatus("done");
     } catch {
-      setBgStatus("error");
+      if (id === sourceId.current) setBgStatus("error");
     }
   };
 
   const startOver = () => {
+    invalidateSource();
     setStage("source");
     setOriginalImage(null);
     setOriginalBlob(null);
@@ -106,8 +122,8 @@ export default function Studio() {
 
       {stage === "source" && (
         <div className="rise flex flex-1 flex-col items-center justify-center">
-          <SourcePicker onSelect={handleSelect} />
-          {loadError && <p className="mt-4 font-mono text-xs text-stamp">{loadError}</p>}
+          <SourcePicker onSelect={handleSelect} onSourceChange={invalidateSource} />
+          {loadError && <p role="alert" className="mt-4 font-mono text-xs text-stamp">{loadError}</p>}
         </div>
       )}
 
@@ -121,7 +137,7 @@ export default function Studio() {
               showGuides={showGuides}
             />
             <p className="text-center font-mono text-[11px] uppercase tracking-wider text-haze">
-              Drag to reposition &middot; scroll to zoom &middot; align eyes to the band, head to the oval
+              Drag or use arrow keys to reposition &middot; scroll to zoom &middot; align eyes to the band, head to the oval
             </p>
             <button
               type="button"

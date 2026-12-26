@@ -16,19 +16,26 @@ export async function removeBackgroundToWhite(
     },
   });
 
-  const bitmap = await createImageBitmap(cutout);
   const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not get a 2D canvas context.");
+  return compositeOnWhite(canvas, await createImageBitmap(cutout));
+}
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
+// Takes ownership of the bitmap, including when canvas allocation fails.
+export function compositeOnWhite(canvas: HTMLCanvasElement, bitmap: ImageBitmap): Promise<Blob> {
+  try {
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Could not get a 2D canvas context.");
 
-  return await new Promise<Blob>((resolve, reject) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+  } finally {
+    bitmap.close();
+  }
+
+  return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Compositing failed."))),
       "image/png",
