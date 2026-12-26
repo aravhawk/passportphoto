@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { drawPhoto, SCALE_MIN, SCALE_MAX, type EditState } from "@/lib/transform";
 import GuideOverlay from "./GuideOverlay";
 
@@ -33,30 +33,36 @@ export default function PhotoEditor({ image, state, onChange, showGuides }: Prop
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
 
-  // Render whenever the image or edit state changes, and on container resize.
-  useEffect(() => {
+  // Keep one observer for the lifetime of the editor, using the latest crop.
+  const render = useEffectEvent((reason: "edit" | "resize") => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
 
-    const render = () => {
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      const dpr = window.devicePixelRatio || 1;
-      const cssSize = container.clientWidth;
-      const px = Math.max(1, Math.round(cssSize * dpr));
-      if (canvas.width !== px || canvas.height !== px) {
-        canvas.width = px;
-        canvas.height = px;
-      }
-      drawPhoto(ctx, image, state, px);
-    };
+    const dpr = window.devicePixelRatio || 1;
+    const px = Math.max(1, Math.round(container.clientWidth * dpr));
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px;
+      canvas.height = px;
+    } else if (reason === "resize") {
+      // ResizeObserver also fires on first observation, after the initial draw.
+      return;
+    }
+    const ctx = canvas.getContext("2d");
+    if (ctx) drawPhoto(ctx, image, state, px);
+  });
 
-    render();
-    const ro = new ResizeObserver(render);
+  useEffect(() => {
+    render("edit");
+  }, [image, state]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const ro = new ResizeObserver(() => render("resize"));
     ro.observe(container);
     return () => ro.disconnect();
-  }, [image, state]);
+  }, []);
 
   // Wheel-to-zoom (desktop), anchored at the cursor.
   useEffect(() => {
