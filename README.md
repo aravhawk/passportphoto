@@ -1,52 +1,46 @@
 # Passport Photo Studio
 
-A local-use web app for creating compliant **US passport photos (2×2 in)**. Capture from your webcam or upload a photo, frame it against the official guides, whiten the background, and export a print-ready **JPG or PNG** at 300 or 600 DPI. Everything runs in the browser — no photo ever leaves your machine.
+Make a 2×2 inch US passport photo in your browser: **https://passportphoto.aravjain.dev**
 
-## Features
+Upload a JPG, PNG or WebP, or capture from your webcam. Position the face against head and eye guides, adjust zoom, rotation, flip, brightness and contrast, and optionally replace the background with white. Export a JPG or PNG at 600×600 px (300 DPI) or 1200×1200 px (600 DPI), with the print density written into the file.
 
-- **Camera or upload** — live webcam viewer with a face-positioning overlay, or drag-and-drop / file picker.
-- **Framing tools** — drag or use the arrow keys to reposition, scroll/slider to zoom, plus rotation, horizontal flip, brightness, and contrast.
-- **Compliance guides** — eye-line band and head oval matching the State Department's size rules (head 50–69% of frame, eyes 1⅛–1⅜″ from the bottom).
-- **Auto white background** — in-browser ML segmentation ([@imgly/background-removal](https://github.com/imgly/background-removal-js)) cuts out the subject and composites onto solid white.
-- **Print-ready export** — choose 600×600 px at **300 DPI** or 1200×1200 px at **600 DPI**. Both JPG and PNG include the density metadata for a 2×2″ print.
+Photos are processed on your device and are not uploaded. The first use of the white-background option downloads a segmentation model from `staticimgly.com`.
 
-## Getting started
+## Limitations
+
+- The guides help you position the photo. The app does not detect faces or check compliance, so review the result against the [official photo requirements](https://travel.state.gov/content/travel/en/passports/how-apply/photos.html).
+- Many browsers cannot open iPhone HEIC files. Convert them to JPG first.
+
+## Stack
+
+Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, the Canvas API and [@imgly/background-removal](https://github.com/imgly/background-removal-js). There is no backend.
+
+## Development
+
+Requires Node 26 and pnpm 11.
 
 ```bash
 pnpm install
-pnpm dev
+pnpm dev          # http://localhost:3000
+pnpm build
+pnpm start        # serve the production build
 ```
 
-Open http://localhost:3000.
+Checks:
 
-> The first time you use **Whiten background**, the browser downloads a one-time segmentation model (~tens of MB) from a CDN, then caches it for offline use. All other features work fully offline.
+```bash
+pnpm test
+pnpm lint
+pnpm build
+pnpm typecheck
+pnpm exec playwright install chromium   # once
+pnpm test:browser                       # needs a production build
+```
 
-## Verification
+The production origin is `SITE_URL` in `src/lib/site.ts`. The social card and icons are generated in code; see [src/app/_og/README.md](src/app/_og/README.md).
 
-Run `pnpm test`, `pnpm typecheck`, `pnpm lint`, and `pnpm build`. After building,
-run `pnpm test:browser` for the production Chromium tests. Install the browser
-once with `pnpm exec playwright install chromium`. The tests generate photos
-locally and simulate camera streams and model download failures.
+## License
 
-## How to make a photo
+[MIT](LICENSE) © 2026 Arav Jain. This covers the code in this repository, not its dependencies: `@imgly/background-removal` is [AGPL-3.0](https://github.com/imgly/background-removal-js/blob/main/LICENSE.md). The bundled fonts are under the [SIL Open Font License](src/app/_og/fonts/licenses).
 
-1. **Choose a source** — Upload a photo or Capture from the camera.
-2. **Frame it** — drag to center the face; align the eyes to the shaded band and the head to the dashed oval. Use the zoom/rotation sliders for fine adjustments.
-3. **(Optional) Whiten background** — toggle it on; the subject is cut out onto white.
-4. **Export** — pick JPG/PNG and resolution, then Download.
-
-## Notes & limitations
-
-- Accepts JPG, PNG, and WebP. iPhone HEIC files often can't be decoded by browsers — convert to JPG first.
-- The guides help you position the photo; the app does not automatically score compliance or detect faces.
-- Always review your photo against the latest official requirements: https://travel.state.gov/content/travel/en/passports/how-apply/photos.html
-
-## SEO and social metadata
-
-- The production domain is set once, in `src/lib/site.ts` (`SITE_URL`). `metadataBase`, canonical URLs, `og:url`, the sitemap, `robots.txt` and the JSON-LD all derive from it.
-- Each page sets its metadata with `pageMetadata()` from the same file, which emits the canonical URL, robots policy, Open Graph and Twitter tags together. A new public page also goes in `INDEXABLE_PATHS` so it reaches the sitemap.
-- The social card, icons and manifest are generated in code. See `src/app/_og/README.md`.
-
-## Tech
-
-Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4. Fully client-side; image processing uses the Canvas API.
+Report security issues as described in [SECURITY.md](SECURITY.md).
