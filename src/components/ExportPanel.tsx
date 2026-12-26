@@ -62,8 +62,10 @@ export default function ExportPanel({ image, state }: Props) {
     if (!ctx) return;
     const dpr = window.devicePixelRatio || 1;
     const px = Math.round(PREVIEW_PX * dpr);
-    canvas.width = px;
-    canvas.height = px;
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px;
+      canvas.height = px;
+    }
     drawPhoto(ctx, image, state, px);
   }, [image, state]);
 

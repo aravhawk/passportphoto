@@ -125,6 +125,31 @@ test("the editor keeps a square backing canvas even at its default width", async
   await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([300, 300]);
 });
 
+test("one pan draws the editor once and a resize keeps the new crop", async ({ page }) => {
+  await upload(page);
+  const canvas = page.locator("canvas").first();
+  await expect.poll(() => pixel(page, 0)).toEqual([255, 0, 0, 255]);
+  await frames(page);
+  await canvas.evaluate((el: HTMLCanvasElement) => {
+    const ctx = el.getContext("2d")!;
+    let draws = 0;
+    ctx.drawImage = new Proxy(ctx.drawImage, {
+      apply(draw, context, args) {
+        el.dataset.draws = String(++draws);
+        return Reflect.apply(draw, context, args);
+      },
+    });
+  });
+  await page.getByRole("group", { name: /Photo crop/ }).press("ArrowRight");
+  await frames(page);
+  await expect(canvas).toHaveAttribute("data-draws", "1");
+
+  await page.setViewportSize({ width: 440, height: 800 });
+  await expect(canvas).toHaveJSProperty("width", 400);
+  expect(await pixel(page, 0)).toEqual([255, 255, 255, 255]);
+  expect(await pixel(page)).toEqual([255, 0, 0, 255]);
+});
+
 test("arrow keys move the crop, sliders retain visible focus and toggles expose state", async ({ page }) => {
   await upload(page);
   const editor = page.locator("canvas").first().locator("..");
